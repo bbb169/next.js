@@ -100,6 +100,8 @@ export const getHandler = ({
     const multiZoneDraftMode = process.env
       .__NEXT_MULTI_ZONE_DRAFT_MODE as any as boolean
 
+    // Prepare the route: resolves params, manifests, config and per-request flags
+    // (draft mode, revalidation settings, locales, resolved pathnames, etc.)
     const prepareResult = await routeModule.prepare(req, res, {
       srcPage,
       multiZoneDraftMode,
@@ -123,6 +125,17 @@ export const getHandler = ({
       }
     }
 
+    // Destructure prepareResult: these values are used throughout the handler
+    // - buildId: included in shared context and headers for navigation/data responses
+    // - query/params: passed into render to compute page props and path params
+    // - parsedUrl/originalQuery/originalPathname: used for URL normalization and data request handling
+    // - buildManifest/fallbackBuildManifest/nextFontManifest/serverFilesManifest/reactLoadableManifest: assets/manifests needed for rendering
+    // - prerenderManifest: drives ISR/SSG detection and fallback behavior
+    // - isDraftMode/isOnDemandRevalidate/revalidateOnlyGenerated: control cache headers and revalidation flow
+    // - locale/locales/defaultLocale: participate in cache keys and resolved URL building
+    // - routerServerContext: provides hooks (render404, setIsrStatus, debug channels)
+    // - nextConfig: feature flags and cache/control options used to render and set headers
+    // - resolvedPathname/encodedResolvedPathname: final route path used for URLs and cache keys
     const {
       buildId,
       query,
@@ -157,8 +170,12 @@ export const getHandler = ({
     const hasGetInitialProps = Boolean(
       (userland.default || userland).getInitialProps
     )
+
+    // how to mark path cached
     let cacheKey: null | string = null
     let isIsrFallback = false
+    // Flag from prepareResult indicates this was an _next/data request; only
+    // treated as a data request when the page has static or server props.
     let isNextDataRequest =
       prepareResult.isNextDataRequest && (hasStaticProps || hasServerProps)
 
@@ -187,6 +204,8 @@ export const getHandler = ({
           ? addPathPrefix(resolvedPathname, `/${locale}`)
           : resolvedPathname
       )
+      // Use prerenderManifest from prepareResult to determine if this pathname
+      // was prerendered or is a notFound route, which influences ISR fallback.
       const isPrerendered =
         Boolean(prerenderManifest.routes[decodedPathname]) ||
         prerenderManifest.notFoundRoutes.includes(decodedPathname)
@@ -227,6 +246,8 @@ export const getHandler = ({
     try {
       const method = req.method || 'GET'
 
+      // Build the final resolved URL using encodedResolvedPathname and originalQuery
+      // (original query is preserved to avoid hydration mismatches).
       const resolvedUrl = formatUrl({
         pathname: nextConfig.trailingSlash
           ? `${encodedResolvedPathname}${!encodedResolvedPathname.endsWith('/') && parsedUrl.pathname?.endsWith('/') ? '/' : ''}`
@@ -241,6 +262,7 @@ export const getHandler = ({
         }) => {
           const doRender = async () => {
             try {
+              // render target page
               return await routeModule
                 .render(req, res, {
                   query:
@@ -467,6 +489,7 @@ export const getHandler = ({
                 async ({
                   previousCacheEntry: previousFallbackCacheEntry = null,
                 }) => {
+                  // 1 cached fallback response
                   if (!routeModule.isDev) {
                     return toResponseCacheEntry(previousFallbackCacheEntry)
                   }
@@ -512,6 +535,7 @@ export const getHandler = ({
             isIsrFallback &&
             previousCacheEntry?.value?.kind === CachedRouteKind.PAGES
           ) {
+            // 2 previous cached rendered result full page
             return {
               value: {
                 kind: CachedRouteKind.PAGES,
@@ -532,9 +556,14 @@ export const getHandler = ({
               cacheControl: { revalidate: 0, expire: undefined },
             } satisfies ResponseCacheEntry
           }
+
+          // normal render
           return doRender()
         }
 
+        // Integrate with the response cache using the revalidation flags from prepareResult.
+        // These control whether on-demand revalidation applies and if only generated entries
+        // should be revalidated.
         const result = await routeModule.handleResponse({
           cacheKey,
           req,

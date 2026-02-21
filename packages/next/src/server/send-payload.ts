@@ -61,6 +61,7 @@ export async function sendRenderResult({
     res.setHeader('Cache-Control', getCacheControlHeader(cacheControl))
   }
 
+  // send render result back
   const payload = result.isDynamic ? null : result.toUnchunkedString()
 
   if (generateEtags && payload !== null) {

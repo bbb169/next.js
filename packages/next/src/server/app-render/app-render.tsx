@@ -1548,6 +1548,7 @@ async function getRSCPayload(
 
   const preloadCallbacks: PreloadCallbacks = []
 
+  // render component tree
   const seedData = await createComponentTree({
     ctx,
     loaderTree: tree,

@@ -2010,6 +2010,7 @@ export default abstract class Server<
     }
   }
 
+  // real render component, collected infos
   private async renderToResponseWithComponentsImpl(
     {
       req,
@@ -2262,7 +2263,7 @@ export default abstract class Server<
       return null
     }
 
-    // handle static page
+    // handle static page 1 
     if (typeof components.Component === 'string') {
       return {
         body: RenderResult.fromStatic(
@@ -2448,6 +2449,7 @@ export default abstract class Server<
     // generic anyway.
     let handlerRes: HTTPServerResponse = response
 
+    // component hanlde response
     await components.ComponentMod.handler(handlerReq, handlerRes, {
       waitUntil: this.getWaitUntil(),
     })
@@ -2499,7 +2501,7 @@ export default abstract class Server<
       // the last item in the array is the root page, if there are parallel routes
       page = appPaths[appPaths.length - 1]
     }
-
+    // 22
     const result = await this.findPageComponents({
       locale: getRequestMeta(ctx.req, 'locale'),
       page,
@@ -2606,6 +2608,7 @@ export default abstract class Server<
           continue
         }
 
+        // Render
         const result = await this.renderPageComponent(
           {
             ...ctx,

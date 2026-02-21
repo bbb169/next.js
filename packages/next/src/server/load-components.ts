@@ -298,6 +298,7 @@ async function loadComponentsImpl<
       })
     }
 
+    // get component 
     const ComponentMod = await requirePage(page, distDir, isAppPath)
 
     const Component = interopDefault(ComponentMod)

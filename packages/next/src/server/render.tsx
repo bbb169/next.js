@@ -440,6 +440,7 @@ function serializeError(
   }
 }
 
+// how to render a path to html
 export async function renderToHTMLImpl(
   req: IncomingMessage,
   res: ServerResponse,
@@ -796,6 +797,7 @@ export async function renderToHTMLImpl(
     )
   }
 
+  // render
   const ctx = {
     err,
     req: isAutoExport ? undefined : req,
@@ -1584,6 +1586,7 @@ export async function renderToHTMLImpl(
 
   const optimizedHtml = await postProcessHTML(content, renderOpts)
 
+  // rendered html result 
   return new RenderResult(optimizedHtml, {
     metadata,
     contentType: HTML_CONTENT_TYPE_HEADER,
